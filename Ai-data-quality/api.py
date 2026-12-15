@@ -121,16 +121,6 @@ def save_analysis_to_db(
             )
 
 
-        try:
-            connection.close()
-        except Exception as connection_error:
-            logger.error(
-                "Failed to close database connection: %s",
-                connection_error,
-                exc_info=True,
-            )
-
-
 # =========================================================
 # AI MODULE IMPORTS
 # =========================================================
@@ -257,7 +247,6 @@ def get_current_user(
                 "verify_aud": False,
             },
         )
-        print("TOKEN AUDIENCE:", repr(decoded_info.get("aud")))
 
         signing_key = jwks_client.get_signing_key_from_jwt(token)
 
@@ -284,10 +273,9 @@ def get_current_user(
         # Never trust an issuer value taken only from the token.
         actual_issuer = payload.get("iss")
         if actual_issuer not in _allowed_neon_issuers():
-            print(
-                "Neon JWT issuer mismatch. Token issuer:",
-                repr(actual_issuer),
-                "Configured issuer candidates:",
+            logger.warning(
+                "Neon JWT issuer mismatch. Token issuer: %r. Configured issuer candidates: %s",
+                actual_issuer,
                 sorted(_allowed_neon_issuers()),
             )
             raise HTTPException(
@@ -301,10 +289,10 @@ def get_current_user(
         raise
     except Exception as error:
         # Log the exact failure on the backend; do not expose token contents.
-        print(
-            "Neon authentication verification failed:",
+        logger.error(
+            "Neon authentication verification failed: %s",
             type(error).__name__,
-            str(error),
+            exc_info=True,
         )
         raise HTTPException(
             status_code=401,
