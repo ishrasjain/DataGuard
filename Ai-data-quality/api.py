@@ -12,6 +12,7 @@ import os
 import json
 import shutil
 import tempfile
+import logging
 
 import pandas as pd
 import psycopg2
@@ -19,9 +20,12 @@ import psycopg2
 from dotenv import load_dotenv
 
 from urllib.parse import urlparse
+from fastapi.responses import JSONResponse
 
 # Load backend environment variables
 load_dotenv()
+
+logger = logging.getLogger(__name__)
 
 
 # =========================================================
@@ -46,6 +50,7 @@ def get_db_connection():
 # SAVE ANALYSIS TO DATABASE
 # =========================================================
 
+
 def save_analysis_to_db(
     dataset_name,
     dataset_id,
@@ -56,6 +61,7 @@ def save_analysis_to_db(
     explainability_results
 ):
     connection = get_db_connection()
+    cursor = None
 
     try:
         cursor = connection.cursor()
@@ -82,14 +88,37 @@ def save_analysis_to_db(
         ))
 
         connection.commit()
-        cursor.close()
 
-    except Exception:
-        connection.rollback()
-        raise
+    except Exception as operation_error:
+        try:
+            connection.rollback()
+        except Exception as rollback_error:
+            logger.error(
+                "Failed to roll back database transaction: %s",
+                rollback_error,
+                exc_info=True,
+            )
+        raise RuntimeError("Database operation failed.") from operation_error
 
     finally:
-        connection.close()
+        if cursor is not None:
+            try:
+                cursor.close()
+            except Exception as cursor_error:
+                logger.error(
+                    "Failed to close database cursor: %s",
+                    cursor_error,
+                    exc_info=True,
+                )
+
+        try:
+            connection.close()
+        except Exception as connection_error:
+            logger.error(
+                "Failed to close database connection: %s",
+                connection_error,
+                exc_info=True,
+            )
 
 
 # =========================================================
@@ -140,15 +169,20 @@ app = FastAPI(
 # CORS CONFIGURATION
 # =========================================================
 
+frontend_origin = os.getenv("FRONTEND_ORIGIN", "").strip().rstrip("/")
+allowed_origins = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+]
+if frontend_origin:
+    allowed_origins.append(frontend_origin)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    ],
+    allow_origins=allowed_origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Accept", "Origin", "X-Requested-With"],
 )
 
 # =========================================================
@@ -213,7 +247,6 @@ def get_current_user(
                 "verify_aud": False,
             },
         )
-        print("TOKEN AUDIENCE:", repr(decoded_info.get("aud")))
 
         signing_key = jwks_client.get_signing_key_from_jwt(token)
 
@@ -240,10 +273,9 @@ def get_current_user(
         # Never trust an issuer value taken only from the token.
         actual_issuer = payload.get("iss")
         if actual_issuer not in _allowed_neon_issuers():
-            print(
-                "Neon JWT issuer mismatch. Token issuer:",
-                repr(actual_issuer),
-                "Configured issuer candidates:",
+            logger.warning(
+                "Neon JWT issuer mismatch. Token issuer: %r. Configured issuer candidates: %s",
+                actual_issuer,
                 sorted(_allowed_neon_issuers()),
             )
             raise HTTPException(
@@ -257,10 +289,10 @@ def get_current_user(
         raise
     except Exception as error:
         # Log the exact failure on the backend; do not expose token contents.
-        print(
-            "Neon authentication verification failed:",
+        logger.error(
+            "Neon authentication verification failed: %s",
             type(error).__name__,
-            str(error),
+            exc_info=True,
         )
         raise HTTPException(
             status_code=401,
@@ -315,6 +347,8 @@ def api_health():
 
 def create_dataset_id(
     df: pd.DataFrame,
+    user_id: str,
+    dataset_name: str,
 ) -> str:
 
     schema = "|".join(
@@ -323,9 +357,11 @@ def create_dataset_id(
             for column in df.columns
         ]
     )
+    normalized_name = " ".join(dataset_name.strip().lower().split())
+    identity = f"{user_id}|{normalized_name}|{schema}"
 
     return hashlib.md5(
-        schema.encode("utf-8")
+        identity.encode("utf-8")
     ).hexdigest()[:12]
 
 
@@ -430,7 +466,7 @@ def run_ai_analysis(
         # =================================================
 
         quality_result = analyze_quality(
-            reference_path,
+            current_path,
         )
 
         # =================================================
@@ -664,233 +700,179 @@ async def analyze_dataset(
     dataset_name: str = Form("default_dataset"),
     current_user: dict = Depends(get_current_user),
 ):
-
-    # =====================================================
-    # 1. VALIDATE FILE
-    # =====================================================
-
-    if not file.filename:
-        return {
-            "status": "ERROR",
-            "message": "No file was provided.",
-        }
-
-    if not file.filename.lower().endswith(".csv"):
-        return {
-            "status": "ERROR",
-            "message": "Only CSV files are supported.",
-        }
-
-    # =====================================================
-    # 2. SAVE UPLOADED FILE
-    # =====================================================
+    file_path = None
 
     try:
-        file_path = save_uploaded_file(file)
+        if not file.filename:
+            return JSONResponse(
+                status_code=400,
+                content={"status": "ERROR", "message": "No file was provided."},
+            )
 
-    except Exception as exc:
-        return {
-            "status": "ERROR",
-            "message": (
-                f"Unable to save uploaded file: {str(exc)}"
-            ),
-        }
+        if not file.filename.lower().endswith(".csv"):
+            return JSONResponse(
+                status_code=400,
+                content={"status": "ERROR", "message": "Only CSV files are supported."},
+            )
 
-    # =====================================================
-    # 3. READ CSV
-    # =====================================================
+        try:
+            file_path = save_uploaded_file(file)
+        except Exception as error:
+            logger.exception("Unable to save uploaded file.")
+            return JSONResponse(
+                status_code=500,
+                content={
+                    "status": "ERROR",
+                    "message": "Unable to save uploaded file.",
+                },
+            )
 
-    try:
-        df = pd.read_csv(file_path)
+        try:
+            df = pd.read_csv(file_path)
+        except Exception as error:
+            logger.warning("Unable to read uploaded CSV: %s", error)
+            return JSONResponse(
+                status_code=400,
+                content={
+                    "status": "ERROR",
+                    "message": f"Unable to read CSV: {error}",
+                },
+            )
 
-    except Exception as exc:
-        return {
-            "status": "ERROR",
-            "message": (
-                f"Unable to read CSV: {str(exc)}"
-            ),
-        }
+        if df.empty or len(df.columns) == 0:
+            return JSONResponse(
+                status_code=400,
+                content={
+                    "status": "ERROR",
+                    "message": "Uploaded dataset is empty.",
+                },
+            )
 
-    # =====================================================
-    # 4. EMPTY DATASET CHECK
-    # =====================================================
-
-    if df.empty:
-        return {
-            "status": "ERROR",
-            "message": "Uploaded dataset is empty.",
-        }
-
-    # =====================================================
-    # 5. DATASET ID
-    # =====================================================
-
-    dataset_id = create_dataset_id(df)
-
-    baseline_path = get_baseline_path(dataset_id)
-
-    dataset_info = get_dataset_info(df)
-
-    # =====================================================
-    # 6. FIRST UPLOAD
-    # =====================================================
-
-    if not os.path.exists(baseline_path):
-
-        df.to_csv(
-            baseline_path,
-            index=False,
+        user_id = str(current_user.get("user_id", "")).strip()
+        normalized_dataset_name = " ".join(dataset_name.strip().lower().split())
+        dataset_id = create_dataset_id(
+            df,
+            user_id=user_id,
+            dataset_name=normalized_dataset_name,
         )
+        baseline_path = get_baseline_path(dataset_id)
+        dataset_info = get_dataset_info(df)
+
+        if not os.path.exists(baseline_path):
+            try:
+                df.to_csv(baseline_path, index=False)
+            except Exception as error:
+                logger.exception("Unable to create baseline.")
+                return JSONResponse(
+                    status_code=500,
+                    content={
+                        "status": "ERROR",
+                        "message": "Unable to create baseline.",
+                    },
+                )
+
+            return {
+                "filename": file.filename,
+                "dataset_name": dataset_name,
+                "dataset_id": dataset_id,
+                "dataset": dataset_info,
+                "baseline": {
+                    "created": True,
+                    "message": (
+                        "Baseline created successfully. "
+                        "Future uploads with the same schema "
+                        "will be compared against this baseline."
+                    ),
+                },
+                "status": "BASELINE_CREATED",
+            }
+
+        try:
+            baseline_df = pd.read_csv(baseline_path)
+        except Exception as error:
+            logger.exception("Unable to read existing baseline.")
+            return JSONResponse(
+                status_code=500,
+                content={
+                    "status": "ERROR",
+                    "message": "Unable to read baseline.",
+                },
+            )
+
+        try:
+            analysis_result = run_ai_analysis(
+                reference_df=baseline_df,
+                current_df=df,
+            )
+        except Exception as error:
+            logger.exception("AI analysis failed.")
+            return JSONResponse(
+                status_code=500,
+                content={
+                    "status": "ERROR",
+                    "message": "Analysis failed. Please try again later.",
+                },
+            )
+
+        health_result = analysis_result["health_score"]
+        health_level = health_result.get("health_level")
+
+        if health_level == "EXCELLENT":
+            status = "GOOD"
+        elif health_level in ("GOOD", "NEEDS ATTENTION"):
+            status = "WARNING"
+        else:
+            status = "CRITICAL"
+
+        try:
+            save_analysis_to_db(
+                dataset_name=dataset_name,
+                dataset_id=dataset_id,
+                status=status,
+                quality_results=analysis_result["data_quality"],
+                drift_results=analysis_result["drift"],
+                anomaly_results=analysis_result["ensemble"],
+                explainability_results=analysis_result["explainability"],
+            )
+        except Exception as error:
+            logger.exception("Failed to save analysis to Neon.")
+            return JSONResponse(
+                status_code=500,
+                content={
+                    "status": "DATABASE_ERROR",
+                    "message": "Unable to save analysis. Please try again later.",
+                },
+            )
 
         return {
             "filename": file.filename,
             "dataset_name": dataset_name,
             "dataset_id": dataset_id,
             "dataset": dataset_info,
-
             "baseline": {
-                "created": True,
-                "message": (
-                    "Baseline created successfully. "
-                    "Future uploads with the same schema "
-                    "will be compared against this baseline."
-                ),
+                "created": False,
+                "message": "Existing baseline used for analysis.",
             },
-
-            "status": "BASELINE_CREATED",
+            "data_quality": analysis_result["data_quality"],
+            "drift": analysis_result["drift"],
+            "anomaly_detection": {
+                "autoencoder": analysis_result["autoencoder"],
+                "isolation_forest": analysis_result["isolation_forest"],
+                "ensemble": analysis_result["ensemble"],
+            },
+            "explainability": analysis_result["explainability"],
+            "recommendations": analysis_result["recommendations"],
+            "health_score": analysis_result["health_score"],
+            "monitoring": analysis_result["monitoring"],
+            "status": status,
         }
-
-    # =====================================================
-    # 7. LOAD EXISTING BASELINE
-    # =====================================================
-
-    try:
-        baseline_df = pd.read_csv(baseline_path)
-
-    except Exception as exc:
-        return {
-            "status": "ERROR",
-            "message": (
-                f"Unable to read baseline: {str(exc)}"
-            ),
-        }
-
-    # =====================================================
-    # 8. RUN COMPLETE AI ANALYSIS
-    # =====================================================
-
-    try:
-        analysis_result = run_ai_analysis(
-            reference_df=baseline_df,
-            current_df=df,
-        )
-
-    except Exception as exc:
-        return {
-            "status": "ERROR",
-            "message": (
-                f"Analysis failed: {str(exc)}"
-            ),
-        }
-
-    # =====================================================
-    # 9. DETERMINE OVERALL STATUS
-    # =====================================================
-
-    health_result = analysis_result["health_score"]
-
-    health_level = health_result.get("health_level")
-
-    if health_level == "EXCELLENT":
-        status = "GOOD"
-
-    elif health_level in (
-        "GOOD",
-        "NEEDS ATTENTION",
-    ):
-        status = "WARNING"
-
-    else:
-        status = "CRITICAL"
-
-    # =====================================================
-    # 10. SAVE ANALYSIS TO NEON
-    # =====================================================
-
-    try:
-        save_analysis_to_db(
-            dataset_name=dataset_name,
-            dataset_id=dataset_id,
-            status=status,
-            quality_results=analysis_result["data_quality"],
-            drift_results=analysis_result["drift"],
-            anomaly_results=analysis_result["ensemble"],
-            explainability_results=analysis_result["explainability"],
-        )
-
-    except Exception as exc:
-        return {
-            "status": "DATABASE_ERROR",
-            "message": str(exc),
-        }
-
-    # =====================================================
-    # 11. FINAL RESPONSE
-    # =====================================================
-
-    return {
-
-        "filename": file.filename,
-
-        "dataset_name": dataset_name,
-
-        "dataset_id": dataset_id,
-
-        "dataset": dataset_info,
-
-        "baseline": {
-            "created": False,
-            "message": (
-                "Existing baseline used "
-                "for analysis."
-            ),
-        },
-
-        "data_quality": (
-            analysis_result["data_quality"]
-        ),
-
-        "drift": (
-            analysis_result["drift"]
-        ),
-
-        "anomaly_detection": {
-            "autoencoder": (
-                analysis_result["autoencoder"]
-            ),
-            "isolation_forest": (
-                analysis_result["isolation_forest"]
-            ),
-            "ensemble": (
-                analysis_result["ensemble"]
-            ),
-        },
-
-        "explainability": (
-            analysis_result["explainability"]
-        ),
-
-        "recommendations": (
-            analysis_result["recommendations"]
-        ),
-
-        "health_score": (
-            analysis_result["health_score"]
-        ),
-
-        "monitoring": (
-            analysis_result["monitoring"]
-        ),
-
-        "status": status,
-    }
+    finally:
+        if file_path and os.path.exists(file_path):
+            try:
+                os.remove(file_path)
+            except Exception as cleanup_error:
+                logger.error(
+                    "Failed to remove uploaded temporary file: %s",
+                    cleanup_error,
+                    exc_info=True,
+                )
