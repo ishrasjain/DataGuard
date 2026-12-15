@@ -1,0 +1,591 @@
+
+@import "tailwindcss";
+
+/* =========================================
+   1. GLOBAL RESET AND BASE STYLES
+========================================= */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+  width: 100%;
+}
+
+html {
+  color-scheme: light;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, Helvetica, sans-serif;
+  background-color: #f8fafc;
+  color: #0f172a;
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+img,
+svg,
+video,
+canvas {
+  max-width: 100%;
+}
+
+::selection {
+  background-color: #bfdbfe;
+  color: #1e3a8a;
+}
+
+/* =========================================
+   2. SCROLLBAR
+========================================= */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* =========================================
+   3. GLOBAL DARK THEME
+   Activated by html.dark
+========================================= */
+
+html.dark {
+  color-scheme: dark;
+  background-color: #0b1220;
+}
+
+html.dark body {
+  background-color: #0b1220 !important;
+  color: #e2e8f0;
+}
+
+/* Main page backgrounds */
+
+html.dark .bg-white,
+html.dark .bg-slate-50,
+html.dark .bg-slate-100,
+html.dark .bg-gray-50,
+html.dark .bg-gray-100 {
+  background-color: #111c2e !important;
+}
+
+html.dark .bg-slate-200,
+html.dark .bg-gray-200 {
+  background-color: #1e293b !important;
+}
+
+/* Colored backgrounds */
+
+html.dark .bg-blue-50,
+html.dark .bg-indigo-50 {
+  background-color: #172554 !important;
+}
+
+html.dark .bg-emerald-50,
+html.dark .bg-green-50 {
+  background-color: #052e24 !important;
+}
+
+html.dark .bg-amber-50,
+html.dark .bg-yellow-50 {
+  background-color: #422006 !important;
+}
+
+html.dark .bg-red-50 {
+  background-color: #450a0a !important;
+}
+
+html.dark .bg-purple-50,
+html.dark .bg-violet-50 {
+  background-color: #2e1065 !important;
+}
+
+html.dark .bg-pink-50,
+html.dark .bg-rose-50 {
+  background-color: #500724 !important;
+}
+
+/* Text colors */
+
+html.dark .text-slate-950,
+html.dark .text-slate-900,
+html.dark .text-slate-800,
+html.dark .text-slate-700,
+html.dark .text-gray-950,
+html.dark .text-gray-900,
+html.dark .text-gray-800,
+html.dark .text-gray-700 {
+  color: #e2e8f0 !important;
+}
+
+html.dark .text-slate-600,
+html.dark .text-slate-500,
+html.dark .text-slate-400,
+html.dark .text-gray-600,
+html.dark .text-gray-500,
+html.dark .text-gray-400 {
+  color: #a8b6ca !important;
+}
+
+/* Colored text remains distinguishable */
+
+html.dark .text-blue-600,
+html.dark .text-blue-700 {
+  color: #93c5fd !important;
+}
+
+html.dark .text-emerald-600,
+html.dark .text-emerald-700,
+html.dark .text-green-600,
+html.dark .text-green-700 {
+  color: #6ee7b7 !important;
+}
+
+html.dark .text-amber-700,
+html.dark .text-amber-800,
+html.dark .text-amber-900 {
+  color: #fcd34d !important;
+}
+
+html.dark .text-red-600,
+html.dark .text-red-700 {
+  color: #fca5a5 !important;
+}
+
+/* Borders */
+
+html.dark .border-slate-50,
+html.dark .border-slate-100,
+html.dark .border-slate-200,
+html.dark .border-gray-100,
+html.dark .border-gray-200 {
+  border-color: #334155 !important;
+}
+
+html.dark .divide-slate-100 > :not(:last-child),
+html.dark .divide-slate-200 > :not(:last-child) {
+  border-color: #334155 !important;
+}
+
+/* Inputs and dropdowns */
+
+html.dark input:not([type="checkbox"]):not([type="radio"]),
+html.dark textarea,
+html.dark select {
+  background-color: #0f172a;
+  color: #e2e8f0;
+  border-color: #475569;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #94a3b8;
+}
+
+html.dark option {
+  background-color: #0f172a;
+  color: #e2e8f0;
+}
+
+/* Hover states */
+
+html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-100:hover,
+html.dark .hover\:bg-gray-50:hover,
+html.dark .hover\:bg-gray-100:hover {
+  background-color: #1e293b !important;
+}
+
+/* Shadows */
+
+html.dark .shadow-sm,
+html.dark .shadow,
+html.dark .shadow-md,
+html.dark .shadow-lg,
+html.dark .shadow-xl {
+  --tw-shadow-color: rgb(0 0 0 / 20%);
+}
+
+/* =========================================
+   4. DATAGUARD SETTINGS PAGE
+========================================= */
+
+.settings-page {
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease;
+}
+
+.settings-card {
+  transition:
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    box-shadow 0.2s ease;
+}
+
+.settings-card:hover {
+  box-shadow: 0 5px 18px rgb(15 23 42 / 5%);
+}
+
+.settings-input {
+  min-height: 44px;
+}
+
+.settings-dialog {
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease;
+}
+
+/* =========================================
+   5. COMPACT INTERFACE MODE
+   Activated by html.compact-ui
+========================================= */
+
+html.compact-ui .settings-page {
+  padding-top: 1rem;
+  padding-bottom: 1rem;
+}
+
+html.compact-ui .settings-card {
+  padding: 1rem;
+}
+
+html.compact-ui .settings-card label {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+
+/* Reduce common spacing on other pages */
+
+html.compact-ui .compact-card {
+  padding: 1rem !important;
+}
+
+html.compact-ui .compact-section {
+  gap: 0.75rem !important;
+}
+
+/* =========================================
+   6. ACCESSIBILITY AND FOCUS
+========================================= */
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 3px;
+}
+
+html.dark button:focus-visible,
+html.dark a:focus-visible,
+html.dark input:focus-visible,
+html.dark select:focus-visible,
+html.dark textarea:focus-visible {
+  outline-color: #93c5fd;
+}
+
+/* =========================================
+   7. RESPONSIVE IMPROVEMENTS
+========================================= */
+
+@media (max-width: 640px) {
+  body {
+    font-size: 14px;
+  }
+
+  .settings-page {
+    padding: 1rem;
+  }
+
+  .settings-card {
+    padding: 1rem;
+  }
+
+  button {
+    max-width: 100%;
+  }
+}
+
+/* =========================================
+   8. REDUCED MOTION
+========================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ==========================================
+   DATAGUARD GLOBAL THEME FIX
+   Add this at the bottom of index.css
+========================================== */
+
+/* Make the whole application use the selected background */
+html.dark,
+html.dark body,
+html.dark #root {
+  background: #0b1220 !important;
+  color: #e2e8f0;
+  color-scheme: dark;
+}
+
+/* Replace common light backgrounds across every page */
+html.dark [class~="bg-white"],
+html.dark [class~="bg-slate-50"],
+html.dark [class~="bg-slate-100"],
+html.dark [class~="bg-gray-50"],
+html.dark [class~="bg-gray-100"],
+html.dark [class~="bg-neutral-50"],
+html.dark [class~="bg-neutral-100"] {
+  background-color: #111c2e !important;
+}
+
+/* Main headings and body text */
+html.dark [class~="text-slate-950"],
+html.dark [class~="text-slate-900"],
+html.dark [class~="text-slate-800"],
+html.dark [class~="text-slate-700"],
+html.dark [class~="text-gray-900"],
+html.dark [class~="text-gray-800"],
+html.dark [class~="text-gray-700"] {
+  color: #e2e8f0 !important;
+}
+
+html.dark [class~="text-slate-600"],
+html.dark [class~="text-slate-500"],
+html.dark [class~="text-slate-400"],
+html.dark [class~="text-gray-600"],
+html.dark [class~="text-gray-500"] {
+  color: #a8b6ca !important;
+}
+
+/* Cards, panels and borders */
+html.dark [class~="border-slate-100"],
+html.dark [class~="border-slate-200"],
+html.dark [class~="border-gray-100"],
+html.dark [class~="border-gray-200"] {
+  border-color: #334155 !important;
+}
+
+/* Form fields */
+html.dark input:not([type="checkbox"]):not([type="radio"]),
+html.dark textarea,
+html.dark select {
+  background-color: #0f172a !important;
+  color: #e2e8f0 !important;
+  border-color: #475569 !important;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #94a3b8 !important;
+}
+
+html.dark option {
+  background-color: #0f172a;
+  color: #e2e8f0;
+}
+
+/* Tables and separators */
+html.dark table,
+html.dark th,
+html.dark td {
+  border-color: #334155;
+}
+
+html.dark hr {
+  border-color: #334155;
+}
+
+/* Hover backgrounds */
+html.dark [class~="hover:bg-slate-50"]:hover,
+html.dark [class~="hover:bg-slate-100"]:hover,
+html.dark [class~="hover:bg-gray-50"]:hover {
+  background-color: #1e293b !important;
+}
+
+/* Light theme must remain light when dark mode is switched off */
+html:not(.dark),
+html:not(.dark) body,
+html:not(.dark) #root {
+  color-scheme: light;
+}
+
+/* =========================================
+   DATAGUARD - GLOBAL LIGHT THEME FIX
+   Makes hardcoded dark pages support light mode
+========================================= */
+
+/* Backgrounds */
+html:not(.dark) [class~="bg-slate-950"],
+html:not(.dark) [class~="bg-slate-900"] {
+  background-color: #ffffff !important;
+}
+
+html:not(.dark) [class~="bg-slate-800"] {
+  background-color: #f1f5f9 !important;
+}
+
+/* Text */
+html:not(.dark) [class~="text-white"] {
+  color: #0f172a !important;
+}
+
+html:not(.dark) [class~="text-slate-200"],
+html:not(.dark) [class~="text-slate-300"] {
+  color: #334155 !important;
+}
+
+html:not(.dark) [class~="text-slate-400"] {
+  color: #475569 !important;
+}
+
+html:not(.dark) [class~="text-slate-500"] {
+  color: #64748b !important;
+}
+
+html:not(.dark) [class~="text-slate-600"] {
+  color: #64748b !important;
+}
+
+/* Borders */
+html:not(.dark) [class~="border-slate-800"],
+html:not(.dark) [class~="border-slate-700"] {
+  border-color: #e2e8f0 !important;
+}
+
+/* Hover effects */
+html:not(.dark) [class~="hover:bg-slate-800"]:hover,
+html:not(.dark) [class~="hover:bg-slate-700"]:hover {
+  background-color: #f1f5f9 !important;
+}
+
+html:not(.dark) [class~="hover:text-white"]:hover {
+  color: #0f172a !important;
+}
+
+/* Dark inputs in light mode */
+html:not(.dark) input,
+html:not(.dark) textarea,
+html:not(.dark) select {
+  color-scheme: light;
+}
+
+html:not(.dark) input[class~="bg-slate-950"],
+html:not(.dark) textarea[class~="bg-slate-950"],
+html:not(.dark) select[class~="bg-slate-950"] {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}
+
+html:not(.dark) input::placeholder,
+html:not(.dark) textarea::placeholder {
+  color: #94a3b8;
+}
+
+/* Tables */
+html:not(.dark) table tr {
+  border-color: #e2e8f0;
+}
+
+/* DATAGUARD DASHBOARD LIGHT THEME */
+
+html:not(.dark) .dashboard-page {
+  background: #f8fafc !important;
+  color: #0f172a !important;
+}
+
+html:not(.dark) .dashboard-page [class*="bg-slate-950"],
+html:not(.dark) .dashboard-page [class*="bg-slate-900"] {
+  background-color: #ffffff !important;
+}
+
+html:not(.dark) .dashboard-page [class*="bg-slate-800"] {
+  background-color: #f1f5f9 !important;
+}
+
+html:not(.dark) .dashboard-page [class~="text-white"] {
+  color: #0f172a !important;
+}
+
+html:not(.dark) .dashboard-page [class~="text-slate-300"],
+html:not(.dark) .dashboard-page [class~="text-slate-400"] {
+  color: #475569 !important;
+}
+
+html:not(.dark) .dashboard-page [class~="text-slate-500"],
+html:not(.dark) .dashboard-page [class~="text-slate-600"] {
+  color: #64748b !important;
+}
+
+html:not(.dark) .dashboard-page [class*="border-slate-800"],
+html:not(.dark) .dashboard-page [class*="border-slate-700"] {
+  border-color: #e2e8f0 !important;
+}
+
+html:not(.dark) .dashboard-page [class*="hover:bg-slate-800"]:hover,
+html:not(.dark) .dashboard-page [class*="hover:bg-slate-900"]:hover {
+  background-color: #f1f5f9 !important;
+}
+
+html:not(.dark) .dashboard-page [class~="hover:text-white"]:hover {
+  color: #0f172a !important;
+}
+
+html:not(.dark) .dashboard-page input,
+html:not(.dark) .dashboard-page select {
+  color-scheme: light;
+}

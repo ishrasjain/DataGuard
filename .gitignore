@@ -1,0 +1,37 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Nested Git repositories
+**/.git/
+
+# Python environments and cache
+.venv/
+.venv-1/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Node dependencies and builds
+node_modules/
+dist/
+build/
+
+# Logs and accidental files
+*.log
+Ai-data-quality/dataguard_diagnostics.txt
+Ai-data-quality/how*
+
+# Local editor settings
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Local datasets and uploaded files
+Ai-data-quality/baselines/
+Ai-data-quality/data/
+Ai-data-quality/uploads/
