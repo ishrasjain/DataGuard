@@ -305,11 +305,21 @@ def get_current_user(
 # DIRECTORIES
 # =========================================================
 
-UPLOAD_DIR = "uploads"
-BASELINE_DIR = "baselines"
+# =========================================================
+# PERSISTENT STORAGE CONFIGURATION
+# =========================================================
+
+# Locally, DATA_DIR defaults to the backend project directory.
+# On Render, set DATA_DIR=/var/data and attach a persistent disk there.
+DATA_DIR = os.getenv("DATA_DIR") or "."
+
+UPLOAD_DIR = os.path.join(DATA_DIR, "uploads")
+BASELINE_DIR = os.path.join(DATA_DIR, "baselines")
+HISTORY_PATH = os.path.join(DATA_DIR, "data", "analysis_history.json")
 
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 os.makedirs(BASELINE_DIR, exist_ok=True)
+os.makedirs(os.path.dirname(HISTORY_PATH), exist_ok=True)
 
 
 # =========================================================
@@ -603,7 +613,7 @@ def run_ai_analysis(
 
         monitor = HistoricalMonitor(
             MonitoringConfig(
-                history_path="data/analysis_history.json"
+                history_path=HISTORY_PATH
             )
         )
 
