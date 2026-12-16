@@ -10,3 +10,4 @@ python-multipart
 psycopg2-binary
 PyJWT>=2.8
 python-dotenv>=1.0
+cryptography
