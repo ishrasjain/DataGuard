@@ -362,11 +362,10 @@ def create_dataset_id(
 ) -> str:
 
     schema = "|".join(
-        [
-            f"{column}:{df[column].dtype}"
-            for column in df.columns
-        ]
-    )
+    str(column).strip().lower()
+    for column in df.columns
+)
+    
     normalized_name = " ".join(dataset_name.strip().lower().split())
     identity = f"{user_id}|{normalized_name}|{schema}"
 
